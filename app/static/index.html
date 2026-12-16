@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbf7f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16151a" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Burpbook">
+<title>Burpbook</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/api/photo/icon">
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <button class="avatar" id="btn-photo" aria-label="Photo and birth details" hidden><img id="avatar-img" alt=""></button>
+  <div class="top-title">
+    <h1 id="baby-name">Baby</h1>
+    <div class="age" id="baby-age"></div>
+  </div>
+  <button class="icon-btn" id="btn-settings" aria-label="Settings">
+    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Zm7.43-2.53c.04-.32.07-.64.07-.97s-.03-.66-.07-1l2.11-1.63c.19-.15.24-.42.12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98l-.38-2.65A.49.49 0 0 0 14 2h-4c-.25 0-.46.18-.49.42l-.38 2.65c-.61.25-1.17.58-1.69.98l-2.49-1a.5.5 0 0 0-.61.22l-2 3.46c-.13.22-.07.49.12.64L4.57 11c-.04.34-.07.67-.07 1s.03.65.07.97l-2.11 1.66c-.19.15-.25.42-.12.64l2 3.46c.12.22.39.3.61.22l2.49-1.01c.52.4 1.08.74 1.69.99l.38 2.65c.03.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.58 1.69-.99l2.49 1.01c.22.08.49 0 .61-.22l2-3.46c.12-.22.07-.49-.12-.64l-2.11-1.66Z"/></svg>
+  </button>
+</header>
+
+<main id="view-feeds" class="view">
+ <div class="feeds-left">
+  <section class="hero card">
+    <div class="hero-label">Last feed</div>
+    <div class="hero-big" id="since-feed">—</div>
+    <div class="hero-sub" id="since-feed-sub">No feeds logged yet</div>
+    <div class="hero-diaper" id="since-diaper"></div>
+  </section>
+
+  <button class="btn-primary" id="btn-log-feed">+ Log feed</button>
+
+  <div class="diaper-row" role="group" aria-label="Log a diaper now">
+    <span class="diaper-label">Diaper</span>
+    <button class="chip-btn" data-diaper="wet">Wet</button>
+    <button class="chip-btn" data-diaper="dirty">Dirty</button>
+    <button class="chip-btn" data-diaper="both">Both</button>
+  </div>
+
+  <section class="stats" id="stats-24h" aria-label="Last 24 hours"></section>
+ </div>
+ <div class="feeds-right">
+
+  <section id="log" class="log"></section>
+  <button class="btn-ghost" id="btn-more" hidden>Show older</button>
+ </div>
+</main>
+
+<main id="view-vax" class="view" hidden>
+  <div id="vax-need-dob" class="card empty" hidden>
+    <p>Add the birth date in Settings to see when each vaccine is due.</p>
+    <button class="btn-secondary" id="btn-dob">Set birth date</button>
+  </div>
+  <section id="vax-visits"></section>
+  <h2 class="section-title">Record</h2>
+  <section id="vax-record" class="card list"></section>
+  <div class="row-actions">
+    <button class="btn-secondary" id="btn-add-other">+ Other vaccine</button>
+    <a class="btn-secondary" href="/passport.html" id="link-passport">Passport / print</a>
+  </div>
+  <p class="fineprint" id="vax-source"></p>
+</main>
+
+<main id="view-ms" class="view" hidden>
+  <button class="btn-primary" id="btn-add-ms">+ Add milestone</button>
+  <section id="ms-list" class="card list"></section>
+</main>
+
+<nav class="tabs" aria-label="Sections">
+  <button class="tab active" data-view="feeds">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M9 2h6v2h-1v1.1c1.7.5 3 2.1 3 3.9v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9c0-1.8 1.3-3.4 3-3.9V4H9V2Zm0 8v2h6v-2H9Zm0 4v2h6v-2H9Z"/></svg>
+    Feeds
+  </button>
+  <button class="tab" data-view="vax">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3Zm-1 14-4-4 1.4-1.4L11 13.2l5.6-5.6L18 9l-7 7Z"/></svg>
+    Vaccines
+  </button>
+  <button class="tab" data-view="ms">
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="m12 2.5 2.9 6 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.2 1.3-6.6-4.9-4.6 6.6-.8 2.9-6Z"/></svg>
+    Milestones
+  </button>
+</nav>
+
+<!-- Feed sheet -->
+<dialog id="sheet-feed" class="sheet">
+  <form method="dialog" id="form-feed">
+    <div class="sheet-head">
+      <h2 id="feed-title">Log feed</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+
+    <label class="field-label" for="feed-time">Time</label>
+    <input type="datetime-local" id="feed-time" required>
+    <div class="chips" id="feed-time-chips">
+      <button type="button" class="chip" data-ago="0">Now</button>
+      <button type="button" class="chip" data-ago="15">−15m</button>
+      <button type="button" class="chip" data-ago="30">−30m</button>
+      <button type="button" class="chip" data-ago="60">−1h</button>
+    </div>
+
+    <div class="field-label">Type</div>
+    <div class="toggle-row">
+      <button type="button" class="toggle" data-type="nurse" aria-pressed="false">Nursed</button>
+      <button type="button" class="toggle" data-type="breast" aria-pressed="false">Pumped</button>
+      <button type="button" class="toggle" data-type="formula" aria-pressed="false">Formula</button>
+    </div>
+    <p class="hint">Nursed is at the breast, so no amount. Pumped is breast milk by bottle or syringe.</p>
+
+    <div id="side-nurse" class="amount" hidden>
+      <div class="field-label">Side <span class="opt" id="side-last">optional</span></div>
+      <div class="chips" id="side-chips">
+        <button type="button" class="chip" data-side="L">Left</button>
+        <button type="button" class="chip" data-side="R">Right</button>
+        <button type="button" class="chip" data-side="LR">Both</button>
+      </div>
+    </div>
+
+    <div id="amount-breast" class="amount" hidden>
+      <div class="field-label">Pumped amount <span class="opt">optional</span></div>
+      <div class="stepper"><button type="button" data-step="-1">−</button><input type="number" inputmode="decimal" min="0" step="any" data-amount="breast"><span class="unit"></span><button type="button" data-step="1">+</button></div>
+      <div class="chips" data-quick="breast"></div>
+    </div>
+    <div id="amount-formula" class="amount" hidden>
+      <div class="field-label">Formula amount <span class="opt">optional</span></div>
+      <div class="stepper"><button type="button" data-step="-1">−</button><input type="number" inputmode="decimal" min="0" step="any" data-amount="formula"><span class="unit"></span><button type="button" data-step="1">+</button></div>
+      <div class="chips" data-quick="formula"></div>
+    </div>
+
+    <div class="field-label">Length <span class="opt">optional</span></div>
+    <div class="stepper"><button type="button" data-mstep="-5">−</button><input type="number" inputmode="numeric" min="0" step="1" id="feed-minutes"><span class="unit">min</span><button type="button" data-mstep="5">+</button></div>
+    <div class="chips" id="minute-chips">
+      <button type="button" class="chip" data-min="10">10</button>
+      <button type="button" class="chip" data-min="15">15</button>
+      <button type="button" class="chip" data-min="20">20</button>
+      <button type="button" class="chip" data-min="30">30</button>
+    </div>
+
+    <label class="field-label" for="feed-note">Note <span class="opt">optional</span></label>
+    <input type="text" id="feed-note" maxlength="300" placeholder="Spit up, fussy, vitamin D…" autocomplete="off">
+
+    <p class="form-error" id="feed-error" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-danger" id="feed-delete" hidden>Delete</button>
+      <button type="submit" class="btn-primary" id="feed-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Diaper edit sheet -->
+<dialog id="sheet-diaper" class="sheet">
+  <form method="dialog" id="form-diaper">
+    <div class="sheet-head">
+      <h2>Diaper</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <label class="field-label" for="diaper-time">Time</label>
+    <input type="datetime-local" id="diaper-time" required>
+    <div class="toggle-row">
+      <button type="button" class="toggle" data-dtype="wet" aria-pressed="false">Wet</button>
+      <button type="button" class="toggle" data-dtype="dirty" aria-pressed="false">Dirty</button>
+    </div>
+    <label class="field-label" for="diaper-note">Note <span class="opt">optional</span></label>
+    <input type="text" id="diaper-note" maxlength="300" autocomplete="off">
+    <p class="form-error" id="diaper-error" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-danger" id="diaper-delete">Delete</button>
+      <button type="submit" class="btn-primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Vaccine visit / dose sheet -->
+<dialog id="sheet-dose" class="sheet">
+  <form method="dialog" id="form-dose">
+    <div class="sheet-head">
+      <h2 id="dose-title">Record vaccines</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div id="dose-pick"></div>
+    <div id="dose-other" hidden>
+      <label class="field-label" for="dose-name">Vaccine</label>
+      <input type="text" id="dose-name" maxlength="80" placeholder="e.g. Influenza (2027–28)" autocomplete="off">
+    </div>
+    <div class="toggle-row" id="dose-status">
+      <button type="button" class="toggle" data-status="given" aria-pressed="true">Given</button>
+      <button type="button" class="toggle" data-status="declined" aria-pressed="false">Declined</button>
+    </div>
+    <label class="field-label" for="dose-date" id="dose-date-label">Date given</label>
+    <input type="date" id="dose-date" required>
+    <label class="field-label" for="dose-provider">Clinic / provider <span class="opt">optional</span></label>
+    <input type="text" id="dose-provider" maxlength="120" list="providers" autocomplete="off">
+    <datalist id="providers"></datalist>
+    <details id="dose-details">
+      <summary>Lot, product, site, reaction</summary>
+      <div id="dose-detail-fields"></div>
+    </details>
+    <p class="form-error" id="dose-error" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-danger" id="dose-delete" hidden>Delete</button>
+      <button type="submit" class="btn-primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Milestone: view -->
+<dialog id="sheet-ms-view" class="sheet">
+  <div class="ms-view">
+    <div class="sheet-head">
+      <div class="ms-view-date" id="msv-date"></div>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <h2 id="msv-title"></h2>
+    <p class="ms-notes" id="msv-notes"></p>
+    <div class="ms-photos" id="msv-photos"></div>
+    <p class="fineprint" id="msv-by"></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-primary" id="msv-edit">Edit</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Milestone: add / edit -->
+<dialog id="sheet-ms" class="sheet">
+  <form method="dialog" id="form-ms">
+    <div class="sheet-head">
+      <h2 id="ms-form-title">New milestone</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <label class="field-label" for="ms-title">Name</label>
+    <input type="text" id="ms-title" maxlength="120" placeholder="First smile, first bath…" autocomplete="off" required>
+    <label class="field-label" for="ms-date">Date</label>
+    <input type="date" id="ms-date" required>
+    <label class="field-label" for="ms-notes">Details <span class="opt">optional</span></label>
+    <textarea id="ms-notes" maxlength="4000" rows="4" placeholder="What happened, who was there…"></textarea>
+    <div class="field-label">Photos <span class="opt" id="ms-photo-count">up to 5</span></div>
+    <div class="ms-photos edit" id="ms-photo-grid"></div>
+    <label class="btn-secondary file-btn" id="ms-photo-add">+ Add photos<input type="file" id="ms-photo-input" accept="image/*" multiple hidden></label>
+    <p class="form-error" id="ms-error" hidden></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn-danger" id="ms-delete" hidden>Delete</button>
+      <button type="submit" class="btn-primary" id="ms-save">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Full-screen photo viewer -->
+<dialog id="viewer" class="viewer">
+  <img id="viewer-img" alt="">
+  <button type="button" class="viewer-btn viewer-close" data-close aria-label="Close">✕</button>
+  <button type="button" class="viewer-btn viewer-prev" id="viewer-prev" aria-label="Previous photo">‹</button>
+  <button type="button" class="viewer-btn viewer-next" id="viewer-next" aria-label="Next photo">›</button>
+  <div class="viewer-count" id="viewer-count"></div>
+</dialog>
+
+<!-- Settings sheet -->
+<dialog id="sheet-settings" class="sheet">
+  <form method="dialog" id="form-settings">
+    <div class="sheet-head">
+      <h2>Settings</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+    </div>
+    <div class="field-label">Who's using this phone?</div>
+    <div class="toggle-row" id="who-row">
+    </div>
+    <input type="text" id="who-other" maxlength="40" placeholder="Someone else (grandma, sitter…)" autocomplete="off">
+    <div class="field-label">Feeding alert on this phone</div>
+    <div class="toggle-row" id="alert-row">
+      <button type="button" class="toggle" data-alert="on" aria-pressed="false">On</button>
+      <button type="button" class="toggle" data-alert="off" aria-pressed="true">Off</button>
+    </div>
+    <p class="hint" id="alert-hint"></p>
+    <label class="field-label" for="set-name">Baby's name</label>
+    <input type="text" id="set-name" maxlength="40" autocomplete="off">
+    <label class="field-label" for="set-full">Full name <span class="opt">for the vaccine passport</span></label>
+    <input type="text" id="set-full" maxlength="80" autocomplete="off">
+    <div class="detail-grid">
+      <div><label class="field-label" for="set-dob">Birth date</label><input type="date" id="set-dob"></div>
+      <div><label class="field-label" for="set-btime">Time</label><input type="time" id="set-btime"></div>
+      <div><label class="field-label" for="set-bweight">Birth weight</label><input type="text" id="set-bweight" maxlength="30" placeholder="7 lb 4 oz" autocomplete="off"></div>
+      <div><label class="field-label" for="set-blength">Length</label><input type="text" id="set-blength" maxlength="30" placeholder="20 in" autocomplete="off"></div>
+    </div>
+    <div class="field-label">Photo</div>
+    <label class="btn-secondary file-btn">Change photo<input type="file" id="set-photo" accept="image/*" hidden></label>
+    <div class="field-label">Amounts in</div>
+    <div class="toggle-row" id="unit-row">
+      <button type="button" class="toggle" data-unit="oz" aria-pressed="false">oz</button>
+      <button type="button" class="toggle" data-unit="ml" aria-pressed="false">mL</button>
+    </div>
+    <div class="field-label">Export (for the pediatrician or a spreadsheet)</div>
+    <div class="row-actions">
+      <a class="btn-secondary" id="export-feeds" href="/api/export/feeds.csv">Feeds CSV</a>
+      <a class="btn-secondary" id="export-vax" href="/api/export/vaccines.csv">Vaccines CSV</a>
+    </div>
+    <div class="sheet-actions">
+      <button type="submit" class="btn-primary">Done</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Photo + birth details -->
+<dialog id="sheet-about" class="sheet about">
+  <div class="about-body">
+    <img id="about-img" alt="">
+    <div class="about-text">
+      <h2 id="about-name"></h2>
+      <p id="about-birth"></p>
+    </div>
+    <button type="button" class="btn-secondary" data-close>Close</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden><span id="toast-msg"></span><button id="toast-undo" hidden>Undo</button></div>
+</body>
+</html>

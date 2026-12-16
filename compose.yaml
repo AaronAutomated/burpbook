@@ -1,0 +1,20 @@
+# Burpbook: feeding log, vaccine record and milestones for one baby.
+# The app has no login. Keep it on a network you trust (home LAN, VPN); see README.md.
+name: burpbook
+
+services:
+  app:
+    build: ./app
+    image: burpbook:local
+    restart: unless-stopped
+    user: "${BURPBOOK_UID:-1000}:${BURPBOOK_GID:-1000}"
+    environment:
+      TZ: ${TZ:-UTC}
+      BURPBOOK_APP_NAME: ${BURPBOOK_APP_NAME:-Burpbook}
+      BURPBOOK_CAREGIVERS: ${BURPBOOK_CAREGIVERS:-Mom,Dad}
+      BURPBOOK_FEED_ALERT_HOURS: ${BURPBOOK_FEED_ALERT_HOURS:-4}
+      BURPBOOK_PUSH_CONTACT: ${BURPBOOK_PUSH_CONTACT:-https://burpbook.invalid}
+    volumes:
+      - ${BURPBOOK_DATA:-./data}:/data
+    ports:
+      - "${BURPBOOK_BIND:-127.0.0.1:8000}:8000"

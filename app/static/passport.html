@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vaccine record</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/passport.css">
+<script src="/passport.js" defer></script>
+</head>
+<body>
+<nav class="no-print"><a href="/">← Back</a><button id="btn-print">Print / save PDF</button></nav>
+<main>
+  <header>
+    <img id="p-photo" alt="" hidden>
+    <div class="kicker">Immunization record</div>
+    <h1 id="p-name">—</h1>
+    <div id="p-dob"></div>
+  </header>
+  <table>
+    <thead><tr><th>Vaccine</th><th>Dose</th><th>Date</th><th>Product / lot</th><th>Site</th><th>Given by</th></tr></thead>
+    <tbody id="p-rows"></tbody>
+  </table>
+  <p class="empty" id="p-empty" hidden>No vaccines recorded yet.</p>
+  <footer id="p-foot"></footer>
+</main>
+</body>
+</html>
