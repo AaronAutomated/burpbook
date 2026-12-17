@@ -1,6 +1,6 @@
 {
-  "name": "Burpbook",
-  "short_name": "Burpbook",
+  "name": "BurpBook",
+  "short_name": "BurpBook",
   "description": "Feeds, diapers, vaccines and milestones",
   "start_url": "/",
   "scope": "/",

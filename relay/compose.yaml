@@ -1,0 +1,19 @@
+# BurpBook relay: passes encrypted changes between paired phones. It cannot read them.
+# Phones need to reach it over HTTPS, so put it behind a reverse proxy that holds a certificate.
+# Long-held requests are normal here (up to 25 s): the proxy's read timeout must be longer than that.
+name: burpbook-relay
+
+services:
+  relay:
+    build: .
+    image: burpbook-relay:local
+    restart: unless-stopped
+    user: "${RELAY_UID:-1000}:${RELAY_GID:-1000}"
+    environment:
+      RELAY_MAX_ROOM_MB: ${RELAY_MAX_ROOM_MB:-500}
+      RELAY_IDLE_DAYS: ${RELAY_IDLE_DAYS:-365}
+      RELAY_TRUST_PROXY: ${RELAY_TRUST_PROXY:-0}   # 1 when a proxy in front sets X-Forwarded-For
+    volumes:
+      - ${RELAY_DATA:-./data}:/data
+    ports:
+      - "${RELAY_BIND:-127.0.0.1:8787}:8787"

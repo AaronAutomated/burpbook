@@ -6,12 +6,15 @@
 <meta name="theme-color" content="#fbf7f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#16151a" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Burpbook">
-<title>Burpbook</title>
+<meta name="apple-mobile-web-app-title" content="BurpBook">
+<title>BurpBook</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/api/photo/icon">
 <link rel="stylesheet" href="/style.css">
+<script src="/local.js" defer></script>
+<script src="/sync.js" defer></script>
+<script src="/backup.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
@@ -34,6 +37,8 @@
     <div class="hero-sub" id="since-feed-sub">No feeds logged yet</div>
     <div class="hero-diaper" id="since-diaper"></div>
   </section>
+
+  <button class="notice" id="alert-banner" hidden>Feeding alerts can run late on this phone. Tap to fix.</button>
 
   <button class="btn-primary" id="btn-log-feed">+ Log feed</button>
 
@@ -276,6 +281,10 @@
       <button type="button" class="toggle" data-alert="off" aria-pressed="true">Off</button>
     </div>
     <p class="hint" id="alert-hint"></p>
+    <div class="notice" id="alert-exact" hidden>
+      <p>Alerts can arrive up to an hour late on this phone. To get them on time, allow <b>Alarms &amp; reminders</b> for this app.</p>
+      <button type="button" class="btn-secondary" id="alert-exact-go">Open that setting</button>
+    </div>
     <label class="field-label" for="set-name">Baby's name</label>
     <input type="text" id="set-name" maxlength="40" autocomplete="off">
     <label class="field-label" for="set-full">Full name <span class="opt">for the vaccine passport</span></label>
@@ -293,15 +302,63 @@
       <button type="button" class="toggle" data-unit="oz" aria-pressed="false">oz</button>
       <button type="button" class="toggle" data-unit="ml" aria-pressed="false">mL</button>
     </div>
+    <div id="share-box" hidden>
+      <div class="field-label">Share this log with another phone</div>
+      <p class="hint" id="share-status"></p>
+      <div class="row-actions">
+        <button type="button" class="btn-secondary" id="share-show">Show a pairing code</button>
+        <button type="button" class="btn-secondary" id="share-scan">Scan a code</button>
+        <button type="button" class="btn-secondary" id="share-stop" hidden>Stop sharing</button>
+      </div>
+    </div>
     <div class="field-label">Export (for the pediatrician or a spreadsheet)</div>
     <div class="row-actions">
       <a class="btn-secondary" id="export-feeds" href="/api/export/feeds.csv">Feeds CSV</a>
       <a class="btn-secondary" id="export-vax" href="/api/export/vaccines.csv">Vaccines CSV</a>
     </div>
+    <div id="backup-box" hidden>
+      <div class="field-label">Backup <span class="opt">everything, with photos</span></div>
+      <div class="row-actions">
+        <button type="button" class="btn-secondary" id="backup-save">Save a backup</button>
+        <label class="btn-secondary file-btn" id="backup-restore">Restore a backup<input type="file" id="backup-file" accept=".zip,application/zip,application/x-zip-compressed" hidden></label>
+      </div>
+      <p class="hint" id="backup-hint"></p>
+    </div>
     <div class="sheet-actions">
       <button type="submit" class="btn-primary">Done</button>
     </div>
   </form>
+</dialog>
+
+<!-- Pairing with another phone -->
+<dialog id="sheet-pair" class="sheet">
+ <form method="dialog" id="form-pair">
+  <div class="sheet-head">
+    <h2>Pair a phone</h2>
+    <button type="button" class="icon-btn" data-close aria-label="Close">✕</button>
+  </div>
+  <div id="pair-relay" hidden>
+    <label class="field-label" for="pair-relay-url">Sync service address</label>
+    <input type="url" id="pair-relay-url" placeholder="https://…" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <p class="hint">The relay that passes changes between the phones. It only ever sees them encrypted. The other phone gets this address from the code.</p>
+    <div class="sheet-actions"><button type="button" class="btn-primary" id="pair-relay-go">Continue</button></div>
+  </div>
+  <div id="pair-show" hidden>
+    <p class="hint">On the other phone, open Settings and tap “Scan a code”, then point it at this.</p>
+    <div class="qr" id="pair-qr"></div>
+    <p class="hint">Anyone with this code can read and change the log. Show it only to someone you'd hand this phone to.</p>
+    <button type="button" class="btn-secondary" id="pair-copy">Copy the code instead</button>
+    <textarea id="pair-code-out" rows="3" readonly hidden></textarea>
+  </div>
+  <div id="pair-scan" hidden>
+    <p class="hint">Point the camera at the code on the other phone. Its log and this one are combined on both.</p>
+    <video id="pair-video" class="scan" muted playsinline></video>
+    <label class="field-label" for="pair-code">Or paste the code</label>
+    <input type="text" id="pair-code" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <div class="sheet-actions"><button type="button" class="btn-primary" id="pair-join">Pair</button></div>
+  </div>
+  <p class="form-error" id="pair-error" hidden></p>
+ </form>
 </dialog>
 
 <!-- Photo + birth details -->

@@ -1,4 +1,4 @@
-# Burpbook
+# BurpBook
 
 A small self-hosted app for a newborn's first months: a **feeding log** with one-tap diapers, a **vaccine
 record** with a printable passport, and **milestones** with photos. Built for phones first, and it works on a
@@ -49,7 +49,7 @@ The app is then at http://127.0.0.1:8000. Data lives in `./data` (SQLite databas
 
 ### Read this before putting it on a network
 
-**Burpbook has no login.** Anyone who can reach it can read and change everything. The network is the gate:
+**BurpBook has no login.** Anyone who can reach it can read and change everything. The network is the gate:
 
 - Keep it on your home LAN or a private VPN (Tailscale, WireGuard), or put it behind a reverse proxy that adds
   a login. Never forward a port to it from the internet.
@@ -63,7 +63,7 @@ The app is then at http://127.0.0.1:8000. Data lives in `./data` (SQLite databas
 | Variable | Default | What |
 |---|---|---|
 | `TZ` | `UTC` | Time zone for the times written in feeding alerts |
-| `BURPBOOK_APP_NAME` | `Burpbook` | Name of the installed app (Home Screen, notifications). Set it to your baby's name if you like |
+| `BURPBOOK_APP_NAME` | `BurpBook` | Name of the installed app (Home Screen, notifications). Set it to your baby's name if you like |
 | `BURPBOOK_CAREGIVERS` | `Mom,Dad` | Quick picks for "Who's using this phone?"; anyone else types a name |
 | `BURPBOOK_FEED_ALERT_HOURS` | `4` | Alert this long after the last feed ended |
 | `BURPBOOK_PUSH_CONTACT` | placeholder | Contact the push services see for your server: your site's address or a `mailto:` link |
@@ -97,9 +97,67 @@ BURPBOOK_BACKUP_DEST=/mnt/backup/burpbook ops/backup.sh
 Run it nightly from cron or a systemd timer. Restore a snapshot by stopping the app, copying the snapshot over
 `data/burpbook.db`, deleting `burpbook.db-wal` and `burpbook.db-shm`, and starting the app again.
 
+## Phone app (in progress)
+
+`mobile/` packages the same screens as a standalone Android app (iOS to follow) that needs no server:
+everything is stored on the phone. `app/static/local.js` answers the same API as `server.py` from the phone's
+own storage, and the feeding alert becomes a notification the phone schedules for itself.
+
+```sh
+mobile/build-android.sh                                        # needs Docker; output in mobile/dist/
+BURPBOOK_RELAY=https://relay.example.org mobile/build-android.sh   # with a sync relay address built in
+```
+
+### Feeding alerts on time
+
+Android delivers a scheduled notification on the minute only if the app may set exact alarms ("Alarms &
+reminders" in the phone's settings, off by default); otherwise it can run up to an hour late. When alerts are
+on without that permission the app says so, on the main screen and in Settings, with a button that opens the
+right settings page. iPhones need nothing extra.
+
+### Sharing the log between phones
+
+Two (or more) phones can keep one log. In Settings one phone taps **Show a pairing code** and the other taps
+**Scan a code**; both logs are combined and stay in step from then on.
+
+- The code holds a random key and the address of a relay. Changes are encrypted on the phone (AES-GCM) before
+  they leave it, and even the names they are stored under are scrambled, so the relay holds blobs it cannot
+  read. Anyone who has the code can read and change the log: it is the only key.
+- `relay/` is that relay, in two interchangeable forms. Neither keeps a request log. Rooms nobody has used for
+  a year are removed; if that ever happens the phones rebuild the room from their own copies.
+  - `relay/cloudflare/`: a Cloudflare Worker (one Durable Object per shared log). Nothing to look after, and
+    phones hear about changes at once over a WebSocket. `npm install`, then
+    `npx wrangler deploy --domain relay.example.org`.
+  - `relay/relay.py`: one Python file plus SQLite, for your own server. `docker compose up -d` in `relay/`,
+    behind HTTPS (phones refuse plain HTTP).
+- Merging is "the newer change wins" for each entry; deletes travel as entries marked deleted; settings merge
+  one setting at a time. Phones that are offline keep working and catch up later.
+- **Limit:** a phone picks up the other phone's changes while the app is open, and again whenever it is opened.
+  It does not sync in the background, so a feed logged on one phone does not move the pending alert on the
+  other until that phone opens the app. Fixing this needs push messages to wake the app (a later step).
+
+### Backup and restore
+
+Settings has **Save a backup** and **Restore a backup**. A backup is one ordinary `.zip` with everything on
+the phone: `backup.json` (feeds, diapers, vaccine doses, milestones, settings), the milestone photos and the
+baby's photo. On a phone it goes to the share sheet (Files, Drive, email). It is not encrypted. Restoring
+merges the file into what is already there by the same rule as syncing, so it can be restored onto a new
+phone, twice, or onto a phone that already has entries, without duplicates or losing newer changes. A phone
+that shares its log passes restored entries on to the others.
+
+Not there yet: background sync (above), printing the vaccine passport from inside the app, and the iOS build.
+A phone that is not paired holds the only copy of its log, so save a backup before uninstalling or changing
+phones.
+
+### Credits
+
+The pairing code is drawn with [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) and
+read with [jsQR](https://github.com/cozmo/jsQR) (Apache-2.0). The app shell is [Capacitor](https://capacitorjs.com)
+(MIT). "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+
 ## How it's put together
 
-`app/` is the whole thing: a Python 3.12 server on the standard library plus SQLite (`server.py`; `push.py`
+`app/` is the server version: a Python 3.12 server on the standard library plus SQLite (`server.py`; `push.py`
 adds `cryptography` for web push) and a vanilla JS front end in `static/` with no build step.
 
 API: `GET /api/bootstrap`, `GET /api/rev`, `POST|PUT|DELETE /api/events[/id]`, `POST|PUT|DELETE /api/doses[/id]`,

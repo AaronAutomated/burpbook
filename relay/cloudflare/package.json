@@ -1,0 +1,13 @@
+{
+  "name": "burpbook-relay-worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BurpBook relay on Cloudflare Workers: passes encrypted changes between paired phones",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

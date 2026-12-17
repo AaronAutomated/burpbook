@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: lets a test build talk plain HTTP, so it can use a sync relay running on the
+     development machine (reached at http://127.0.0.1 through "adb reverse"). Release builds cannot. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:usesCleartextTraffic="true" />
+</manifest>

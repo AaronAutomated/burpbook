@@ -1,7 +1,7 @@
 // Network-first service worker: makes the app installable and lets the shell open with no signal.
 // API calls are never cached — a stale feed log would be worse than an error.
-const CACHE = "burpbook-v10";
-const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/manifest.webmanifest", "/icon.svg", "/icon-192.png"];
+const CACHE = "burpbook-v13";
+const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/local.js", "/sync.js", "/backup.js", "/manifest.webmanifest", "/icon.svg", "/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== "burpbook-photo").map((k) => caches.delete(k)))));
@@ -31,7 +31,7 @@ async function notifyIcon() {
 self.addEventListener("push", (e) => {
   let m = {};
   try { m = e.data.json(); } catch (_) { /* fall through to the generic text */ }
-  e.waitUntil(notifyIcon().then((icon) => self.registration.showNotification(m.title || "Burpbook", {
+  e.waitUntil(notifyIcon().then((icon) => self.registration.showNotification(m.title || "BurpBook", {
     body: m.body || "Open the app to check the last feed.", tag: m.tag || "feed-alert", renotify: true, icon,
   })));
 });

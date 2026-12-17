@@ -1,4 +1,4 @@
-"""Burpbook — feeding log, vaccine record and milestones for one baby. Python stdlib (plus cryptography for push.py), SQLite on /data.
+"""BurpBook — feeding log, vaccine record and milestones for one baby. Python stdlib (plus cryptography for push.py), SQLite on /data.
 
 API (JSON):
   GET    /api/health
@@ -49,7 +49,7 @@ FEED_ALERT_HOURS = float(os.environ.get("BURPBOOK_FEED_ALERT_HOURS", "4"))
 # Push services want a contact for the sender: the site's own https address or a mailto: link.
 PUSH_CONTACT = os.environ.get("BURPBOOK_PUSH_CONTACT", "https://burpbook.invalid")
 # Shown as the installed app's name (Home Screen, notifications). The header always shows the baby's name.
-APP_NAME = os.environ.get("BURPBOOK_APP_NAME", "").strip() or "Burpbook"
+APP_NAME = os.environ.get("BURPBOOK_APP_NAME", "").strip() or "BurpBook"
 # Quick picks for "Who's using this phone?"; anyone else types a name.
 CAREGIVERS = [c.strip()[:40] for c in os.environ.get("BURPBOOK_CAREGIVERS", "Mom,Dad").split(",") if c.strip()][:6]
 

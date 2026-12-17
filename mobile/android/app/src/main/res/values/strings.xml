@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">BurpBook</string>
+    <string name="title_activity_main">BurpBook</string>
+    <string name="package_name">ai.onyxautomation.burpbook</string>
+    <string name="custom_url_scheme">ai.onyxautomation.burpbook</string>
+</resources>

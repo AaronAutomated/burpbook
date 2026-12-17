@@ -1,0 +1,21 @@
+{
+  // BurpBook relay as a Cloudflare Worker. Deploy with: npx wrangler deploy
+  // Give it a hostname of your own with: npx wrangler deploy --domain relay.example.org
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "burpbook-relay",
+  "main": "src/relay.js",
+  "compatibility_date": "2025-04-01",
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "GATES", "class_name": "Gate" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room", "Gate"] }],
+  "vars": {
+    "MAX_ITEM_MB": "10",        // largest single item (a photo)
+    "MAX_ROOM_MB": "200",       // most one shared log may hold
+    "IDLE_DAYS": "365",         // rooms unused this long are emptied
+    "NEW_ROOMS_PER_HOUR": "20"  // per address
+  }
+}

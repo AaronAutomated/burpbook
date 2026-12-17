@@ -1,0 +1,23 @@
+{
+  "name": "burpbook-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "description": "BurpBook as a phone app: the same screens, with the data stored on the phone",
+  "scripts": {
+    "www": "sh ./www.sh",
+    "sync": "sh ./www.sh && cap sync"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/share": "^9.0.0",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}

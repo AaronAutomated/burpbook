@@ -1,0 +1,14 @@
+{
+  "appId": "ai.onyxautomation.burpbook",
+  "appName": "BurpBook",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_bottle",
+      "iconColor": "#b9567a"
+    }
+  }
+}

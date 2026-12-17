@@ -1,5 +1,5 @@
 "use strict";
-/* Burpbook — feeding log, vaccine record, milestones. Vanilla JS, no build step. */
+/* BurpBook — feeding log, vaccine record, milestones. Vanilla JS, no build step. */
 
 const ML_PER_OZ = 29.5735;
 const DAY = 86400000;
@@ -9,12 +9,14 @@ const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 /* ---------- who's on this device ---------- */
-const appName = () => S.config?.app_name || "Burpbook";
+const appName = () => S.config?.app_name || "BurpBook";
 const caregivers = () => S.config?.caregivers || [];
 const who = () => localStorage.getItem("burpbook.who") || "";
 
 /* ---------- API ---------- */
+// In the phone apps there is no server: local.js answers the same calls from storage on the phone.
 async function api(method, path, body) {
+  if (Local.on) return Local.api(method, path, body);
   const r = await fetch("/api/" + path, {
     method,
     headers: body ? { "Content-Type": "application/json" } : {},
@@ -29,11 +31,15 @@ async function load() {
   const j = await api("GET", "bootstrap?days=" + S.days);
   Object.assign(S, { settings: j.settings, events: j.events, doses: j.doses, milestones: j.milestones || [], schedule: j.schedule, rev: j.rev, more: j.more, config: j.config || {}, pushKey: j.push_key, alertHours: j.feed_alert_hours });
   render();
-  savePhotoIcon().catch(() => {});
+  if (Local.on) Local.alerts.plan(alertsOn(), S.events, S.settings.name || "Baby").catch(() => {});
+  else savePhotoIcon().catch(() => {});
+  renderAlertNotice();
 }
 
 async function poll() {
   if (document.visibilityState !== "visible") return;
+  // Back from the phone's settings, perhaps: a permission may have changed while the app was away.
+  if (Local.on) Local.alerts.check().then(() => { renderAlertNotice(); if ($("#sheet-settings").open) renderAlertSwitch(); }).catch(() => {});
   try {
     const { rev } = await api("GET", "rev");
     if (rev !== S.rev) await load();
@@ -142,7 +148,7 @@ function render() {
   $("#baby-name").textContent = name;
   $("#baby-age").textContent = ageText(S.settings.dob);
   $("#btn-photo").hidden = !S.settings.photo;
-  if (S.settings.photo) $("#avatar-img").src = "/api/photo/avatar?v=" + S.settings.photo;
+  if (S.settings.photo) $("#avatar-img").src = photoURL("avatar");
   renderFeeds();
   renderVax();
   renderMilestones();
@@ -278,7 +284,7 @@ function visitHTML(v) {
 /* ---------- milestones ---------- */
 const MAX_PHOTOS = 5;
 const usDate = (iso) => { const [y, m, d] = iso.split("-"); return `${m}/${d}/${y}`; }; // 03/09/2026
-const mediaURL = (id) => "/api/media/" + id;
+const mediaURL = (id) => (Local.on ? Local.url("media/" + id) : "/api/media/" + id);
 const CAMERA = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M9 4 7.2 6H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-3.2L15 4H9Zm3 4.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Zm0 2a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z"/></svg>`;
 const sortedMilestones = () => [...S.milestones].sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
 
@@ -370,6 +376,7 @@ async function saveMs(e) {
     let n = 0;
     for (const p of pending) {
       btn.textContent = `Uploading ${++n} of ${pending.length}…`;
+      if (Local.on) { p.id = (await Local.putMedia(p.blob)).id; continue; }
       const r = await fetch("/api/media", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: p.blob });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || (r.status === 413 ? "That photo is too large" : "Photo upload failed"));
@@ -648,8 +655,9 @@ async function saveDose(e) {
 }
 
 /* photo + birth details */
+const photoURL = (size) => (Local.on ? Local.url("photo-" + size) : `/api/photo/${size}?v=${S.settings.photo}`);
 function openAbout() {
-  $("#about-img").src = "/api/photo/full?v=" + S.settings.photo;
+  $("#about-img").src = photoURL("full");
   $("#about-name").textContent = S.settings.full_name || S.settings.name || "Baby";
   $("#about-birth").textContent = birthLine();
   openSheet("#sheet-about");
@@ -669,14 +677,17 @@ async function uploadPhoto(file) {
   f.width = Math.round(bmp.width * scale); f.height = Math.round(bmp.height * scale);
   f.getContext("2d").drawImage(bmp, 0, 0, f.width, f.height);
   for (const [size, canvas] of [["full", f], ["avatar", a]]) {
+    if (Local.on) { await Local.putPhoto(size, await jpeg(canvas)); continue; }
     const r = await fetch("/api/photo/" + size, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: await jpeg(canvas) });
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Upload failed");
   }
 }
 
-/* feeding alert (web push). The switch is per phone and takes effect right away, not on Done. */
-const canPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const alertsOn = () => localStorage.getItem("burpbook.alerts") === "on" && canPush() && Notification.permission === "granted";
+/* feeding alert. With a server it is web push; in the phone apps the phone schedules its own notification (local.js).
+   The switch is per phone and takes effect right away, not on Done. */
+const canPush = () => (Local.on ? Local.alerts.supported() : "serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+const alertsAllowed = () => (Local.on ? Local.alerts.granted() : Notification.permission === "granted");
+const alertsOn = () => localStorage.getItem("burpbook.alerts") === "on" && canPush() && alertsAllowed();
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 // The baby's photo is the notification's picture. A small copy is kept on the phone for sw.js, because an alert can arrive
@@ -719,7 +730,22 @@ async function turnOnAlerts() {
   throw new Error("the phone's notification service didn't accept it. Try again in a minute.");
 }
 
+// On time needs one more permission on Android; say so wherever alerts are on without it.
+function renderAlertNotice() {
+  const late = Local.on && alertsOn() && !Local.alerts.exact();
+  $("#alert-banner").hidden = !late;
+  $("#alert-exact").hidden = !late;
+}
+async function fixAlertTiming() {
+  try {
+    await Local.alerts.askExact(); // opens the phone's "Alarms & reminders" page; comes back when they do
+    await Local.alerts.plan(alertsOn(), S.events, S.settings.name || "Baby"); // set the alert again, on time now
+  } catch (err) { toast(err.message); }
+  renderAlertSwitch();
+}
+
 function renderAlertSwitch(busy, problem) {
+  renderAlertNotice();
   const on = alertsOn();
   $$("#alert-row [data-alert]").forEach((b) => {
     b.setAttribute("aria-pressed", String((b.dataset.alert === "on") === on));
@@ -728,8 +754,8 @@ function renderAlertSwitch(busy, problem) {
   const iPhone = /iPhone|iPad/.test(navigator.userAgent);
   $("#alert-hint").textContent = busy ? "Setting up… this can take a few seconds."
     : problem ? "That didn't work: " + problem
-    : !canPush() ? (iPhone ? `On iPhone this works from the Home Screen app: tap Share → Add to Home Screen, then open ${appName()} from there.` : "This browser can't show notifications.")
-    : Notification.permission === "denied" ? `Notifications are blocked for ${appName()}. Allow them in the phone's settings, then try again.`
+    : !canPush() ? (Local.on ? "Notifications aren't available here." : iPhone ? `On iPhone this works from the Home Screen app: tap Share → Add to Home Screen, then open ${appName()} from there.` : "This browser can't show notifications.")
+    : (Local.on ? localStorage.getItem("burpbook.alerts-asked") && !alertsAllowed() : Notification.permission === "denied") ? `Notifications are blocked for ${appName()}. Allow them in the phone's settings, then try again.`
     : `Notifies this phone once when it's been ${S.alertHours || 4} hours since the last feed ended.`;
 }
 
@@ -737,7 +763,17 @@ async function setAlerts(on) {
   if (on === alertsOn()) return;
   let problem = ""; // shown under the switch: a toast would be hidden behind the Settings sheet
   try {
-    if (on) {
+    if (on && Local.on) {
+      localStorage.setItem("burpbook.alerts-asked", "1");
+      if (!(await Local.alerts.request())) return;
+      await Local.alerts.check();
+      localStorage.setItem("burpbook.alerts", "on");
+      await Local.alerts.test();
+      await Local.alerts.plan(true, S.events, S.settings.name || "Baby");
+    } else if (Local.on) {
+      localStorage.removeItem("burpbook.alerts");
+      await Local.alerts.plan(false, S.events, "");
+    } else if (on) {
       const ok = await Notification.requestPermission(); // must come first: iOS wants it straight from the tap
       if (ok !== "granted") return;
       renderAlertSwitch(true);
@@ -755,9 +791,111 @@ async function setAlerts(on) {
   finally { renderAlertSwitch(false, problem); }
 }
 
+/* ---------- sharing the log with another phone (phone apps only) ---------- */
+const clockTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+function renderShare() {
+  $("#share-box").hidden = !Sync.on;
+  if (!Sync.on) return;
+  const st = Sync.status();
+  $("#share-status").textContent = !st.paired ? "Pair a second phone and both keep the same log: feeds, diapers, vaccines and milestones. It is encrypted on the phones; the service that passes it along can't read it."
+    : st.problem ? `Sharing is on, but this phone can't sync right now (${st.problem}). Changes are kept and sent when it can.`
+    : st.last ? `Sharing is on. In step as of ${clockTime(st.last)}.` : "Sharing is on. Syncing…";
+  $("#share-show").textContent = st.paired ? "Add another phone" : "Show a pairing code";
+  $("#share-scan").hidden = st.paired;
+  const stop = $("#share-stop");
+  stop.hidden = !st.paired;
+  stop.textContent = "Stop sharing";
+  delete stop.dataset.sure;
+}
+let pairScan = null;
+function pairMode(mode, error) {
+  for (const m of ["relay", "show", "scan"]) $("#pair-" + m).hidden = m !== mode;
+  $("#pair-error").textContent = error || "";
+  $("#pair-error").hidden = !error;
+}
+async function showPairCode(relay) {
+  openSheet("#sheet-pair");
+  const paired = Sync.status().paired;
+  relay = relay || Sync.defaultRelay();
+  if (!paired && !relay) return pairMode("relay");
+  try {
+    const code = paired ? Sync.code() : await Sync.host(relay);
+    $("#pair-qr").innerHTML = await Sync.qr(code);
+    $("#pair-code-out").value = code;
+    $("#pair-code-out").hidden = true;
+    pairMode("show");
+  } catch (err) {
+    $("#pair-relay-url").value = relay;
+    pairMode(paired ? "show" : "relay", err.message);
+  }
+  renderShare();
+}
+async function scanPairCode() {
+  openSheet("#sheet-pair");
+  pairMode("scan");
+  $("#pair-code").value = "";
+  $("#pair-video").hidden = false;
+  const ctl = pairScan = new AbortController();
+  try {
+    const code = await Sync.scan($("#pair-video"), ctl.signal);
+    if (code) await joinPair(code);
+  } catch (err) {
+    $("#pair-video").hidden = true;
+    if (!ctl.signal.aborted) pairMode("scan", err.message);
+  }
+}
+async function joinPair(code) {
+  pairScan?.abort();
+  $("#pair-join").disabled = true;
+  try {
+    await Sync.join(code);
+    closeSheet("#sheet-pair");
+    await load();
+    if ($("#sheet-settings").open) openSettings(); // the other phone's settings have arrived: show them in the form
+  } catch (err) { pairMode("scan", err.message); }
+  finally { $("#pair-join").disabled = false; renderShare(); }
+}
+async function stopSharing(e) {
+  const b = e.currentTarget;
+  if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again to stop"; return; }
+  await Sync.leave().catch((err) => toast(err.message));
+  renderShare();
+}
+
+/* ---------- backup and restore (phone apps only) ---------- */
+const BACKUP_HINT = "A backup is one file with the whole log. Save it somewhere safe before changing phones, then restore it on the new one.";
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const backupSummary = (r) => [count(r.entries, "feed or diaper entry", "feed and diaper entries"), count(r.doses, "vaccine dose", "vaccine doses"),
+  count(r.milestones, "milestone", "milestones"), count(r.photos, "photo", "photos")].join(", ");
+async function saveBackup(e) {
+  const b = e.currentTarget, hint = $("#backup-hint");
+  b.disabled = true;
+  hint.textContent = "Putting the backup together…";
+  try {
+    const r = await Backup.save();
+    hint.textContent = `Backup made (${r.name}): ${backupSummary(r)}.`;
+  } catch (err) { hint.textContent = "That didn't work: " + err.message; }
+  finally { b.disabled = false; }
+}
+async function restoreBackup(e) {
+  const file = e.target.files[0];
+  e.target.value = ""; // so picking the same file again still counts as a change
+  if (!file) return;
+  $("#backup-hint").textContent = "Restoring… keep the app open.";
+  try {
+    const r = await Backup.restore(file);
+    await load();
+    openSettings(); // the restored name and birth details go into the form
+    $("#backup-hint").textContent = `Restored: ${backupSummary(r)}.`;
+  } catch (err) { $("#backup-hint").textContent = "That didn't work: " + err.message; }
+}
+
 /* settings */
 function openSettings() {
   renderAlertSwitch();
+  renderShare();
+  $("#backup-box").hidden = !Backup.on;
+  $("#backup-hint").textContent = BACKUP_HINT;
   const w = who();
   $("#who-row").innerHTML = caregivers().map((c) => `<button type="button" class="toggle" data-who="${esc(c)}" aria-pressed="${c === w}">${esc(c)}</button>`).join("");
   $("#who-row").hidden = !caregivers().length;
@@ -788,7 +926,9 @@ async function saveSettings(e) {
     birth_length: $("#set-blength").value.trim() || null,
     unit: $("#unit-row [aria-pressed=true]")?.dataset.unit || "oz",
   };
-  const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => (S.settings[k] || null) !== v));
+  // Only what was really changed is saved: a phone that never set a name must not overwrite a paired phone's with "Baby".
+  const untouched = { name: "Baby", unit: "oz" };
+  const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => (S.settings[k] || untouched[k] || null) !== v));
   try {
     if (Object.keys(changed).length) await api("PUT", "settings", changed);
     closeSheet("#sheet-settings");
@@ -976,6 +1116,13 @@ function wire() {
 
   // settings
   $("#form-settings").addEventListener("submit", saveSettings);
+  for (const [sel, which] of [["#export-feeds", "feeds"], ["#export-vax", "vaccines"]]) {
+    $(sel).addEventListener("click", (e) => {
+      if (!Local.on) return; // with a server the link itself downloads the file
+      e.preventDefault();
+      Local.exportCsv(which).catch((err) => toast(err.message));
+    });
+  }
   $("#who-row").addEventListener("click", (e) => {
     const b = e.target.closest("[data-who]");
     if (!b) return;
@@ -983,6 +1130,31 @@ function wire() {
     $("#who-other").value = "";
   });
   $$("#alert-row [data-alert]").forEach((b) => b.addEventListener("click", () => setAlerts(b.dataset.alert === "on")));
+  $("#alert-exact-go").addEventListener("click", fixAlertTiming);
+  $("#alert-banner").addEventListener("click", fixAlertTiming);
+
+  $("#backup-save").addEventListener("click", saveBackup);
+  $("#backup-file").addEventListener("change", restoreBackup);
+
+  // sharing with another phone
+  $("#share-show").addEventListener("click", () => showPairCode());
+  $("#share-scan").addEventListener("click", scanPairCode);
+  $("#share-stop").addEventListener("click", stopSharing);
+  $("#pair-relay-go").addEventListener("click", () => showPairCode($("#pair-relay-url").value));
+  $("#pair-join").addEventListener("click", () => joinPair($("#pair-code").value));
+  $("#form-pair").addEventListener("submit", (e) => { // Enter in a field: carry on, don't close the sheet
+    e.preventDefault();
+    if (!$("#pair-relay").hidden) showPairCode($("#pair-relay-url").value);
+    else if (!$("#pair-scan").hidden) joinPair($("#pair-code").value);
+  });
+  $("#pair-copy").addEventListener("click", async () => {
+    const out = $("#pair-code-out");
+    try { await navigator.clipboard.writeText(out.value); $("#pair-copy").textContent = "Copied"; }
+    catch (_) { out.hidden = false; out.select(); } // no clipboard access: show it to copy by hand
+  });
+  $("#sheet-pair").addEventListener("close", () => { pairScan?.abort(); $("#pair-qr").innerHTML = ""; $("#pair-copy").textContent = "Copy the code instead"; });
+  Sync.onData(() => load().catch(() => {}));
+  Sync.onStatus(() => { if ($("#sheet-settings").open) renderShare(); });
   $$("#unit-row [data-unit]").forEach((b) => b.addEventListener("click", () => {
     $$("#unit-row [data-unit]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   }));
@@ -996,13 +1168,15 @@ async function start() {
   wire();
   const lastView = localStorage.getItem("burpbook.view");
   showView(VIEWS.includes(lastView) ? lastView : "feeds");
+  if (Local.on) await Local.alerts.check().catch(() => {});
   try {
     await load();
+    await Sync.init(); // after the first load, so the screen never waits on the network
   } catch (err) {
-    toast("Can't reach the server — " + err.message);
+    toast((Local.on ? "Couldn't open the log — " : "Can't reach the server — ") + err.message);
   }
   if (!who()) openSettings();
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  if (!Local.native && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   if (alertsOn() && S.pushKey) registerAlerts().catch(() => {}); // keeps the server's copy current (subscriptions can change)
 }
 start();

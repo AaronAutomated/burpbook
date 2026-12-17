@@ -4,7 +4,8 @@ const fmt = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date
 
 async function main() {
   document.getElementById("btn-print").addEventListener("click", () => window.print());
-  const j = await (await fetch("/api/bootstrap?days=0")).json();
+  if (Local.native) document.getElementById("btn-print").hidden = true; // the in-app browser can't print
+  const j = Local.on ? await Local.api("GET", "bootstrap?days=0") : await (await fetch("/api/bootstrap?days=0")).json();
   const st = j.settings;
   const name = st.full_name || st.name || "Baby";
   document.title = `${name} — vaccine record`;
@@ -17,7 +18,7 @@ async function main() {
     born = [born, st.birth_weight, st.birth_length].filter(Boolean).join(" · ");
   }
   document.getElementById("p-dob").textContent = born;
-  if (st.photo) { const img = document.getElementById("p-photo"); img.src = "/api/photo/avatar?v=" + st.photo; img.hidden = false; }
+  if (st.photo) { const img = document.getElementById("p-photo"); img.src = Local.on ? Local.url("photo-avatar") : "/api/photo/avatar?v=" + st.photo; img.hidden = false; }
   const order = j.schedule.vaccines.map((v) => v.id);
   const rank = (d) => (order.includes(d.vaccine) ? order.indexOf(d.vaccine) : order.length);
   const doses = [...j.doses].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || (a.dose || 0) - (b.dose || 0) || a.given.localeCompare(b.given));
