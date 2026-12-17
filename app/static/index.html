@@ -330,6 +330,47 @@
   </form>
 </dialog>
 
+<!-- First run in the phone apps: start a log, join a partner's, or bring one over from an old phone -->
+<dialog id="sheet-welcome" class="sheet welcome">
+ <form method="dialog" id="form-welcome">
+  <div data-step="start">
+    <img class="welcome-icon" src="/icon.svg" alt="">
+    <h2 id="welcome-title">Welcome</h2>
+    <p class="welcome-lead">Feeds, diapers, vaccines and milestones in one place, kept on this phone.</p>
+    <button type="button" class="btn-primary" data-go="new">Set up for our baby</button>
+    <button type="button" class="btn-secondary" data-go="join">Partner already set up? Scan their code</button>
+    <button type="button" class="btn-ghost" data-go="restore">Restore from a backup</button>
+  </div>
+  <div data-step="you" hidden>
+    <h2 id="welcome-you-title">About the baby</h2>
+    <p class="welcome-lead" id="welcome-you-lead"></p>
+    <div id="welcome-baby">
+      <label class="field-label" for="welcome-name">Baby's name <span class="opt">optional</span></label>
+      <input type="text" id="welcome-name" maxlength="40" autocomplete="off">
+      <label class="field-label" for="welcome-dob">Birth date <span class="opt">optional</span></label>
+      <input type="date" id="welcome-dob">
+    </div>
+    <div class="field-label">Who's using this phone?</div>
+    <div class="toggle-row" id="welcome-who"></div>
+    <input type="text" id="welcome-other" maxlength="40" placeholder="Someone else (grandma, sitter…)" autocomplete="off">
+    <p class="hint">Shown next to each entry, so you can tell who logged it.</p>
+    <input type="file" id="welcome-file" accept=".zip,application/zip,application/x-zip-compressed" hidden>
+    <div class="sheet-actions">
+      <button type="button" class="btn-secondary" id="welcome-back">Back</button>
+      <button type="submit" class="btn-primary" id="welcome-next">Continue</button>
+    </div>
+  </div>
+  <div data-step="alerts" hidden>
+    <h2>Feeding alerts</h2>
+    <p class="welcome-lead" id="welcome-alert-lead"></p>
+    <button type="button" class="btn-primary" id="welcome-alerts-on">Turn on alerts</button>
+    <button type="button" class="btn-ghost" id="welcome-alerts-skip">Not now</button>
+    <p class="hint">You can change this any time in Settings.</p>
+  </div>
+  <p class="form-error" id="welcome-error" hidden></p>
+ </form>
+</dialog>
+
 <!-- Pairing with another phone -->
 <dialog id="sheet-pair" class="sheet">
  <form method="dialog" id="form-pair">

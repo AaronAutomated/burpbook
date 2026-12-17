@@ -13,6 +13,9 @@ docker run --rm -v "$PWD/..":/src -w /src/mobile -e BURPBOOK_RELAY="${BURPBOOK_R
     # Keep the Android SDK in .cache so the parts the build downloads are kept between runs.
     [ -d .cache/android-sdk ] || cp -R /opt/android-sdk .cache/android-sdk
     export ANDROID_HOME=/src/mobile/.cache/android-sdk ANDROID_SDK_ROOT=/src/mobile/.cache/android-sdk
+    # Keep the debug signing key between builds. Android only installs an update over an app signed with the
+    # same key, so without this every build would have to be uninstalled (losing its data) before the next.
+    export ANDROID_USER_HOME=/src/mobile/.cache/android-user
     npm ci --no-audit --no-fund >/dev/null
     sh ./www.sh
     npx cap sync android >/dev/null

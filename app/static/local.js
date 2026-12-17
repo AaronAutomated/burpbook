@@ -178,7 +178,7 @@
   async function eventsBetween(since, before) {
     const all = live(await tx(["events"], "readonly", (s) => req(s("events").getAll())));
     return {
-      events: all.filter((e) => e.ts >= since && e.ts < before).sort((a, b) => b.ts - a.ts).map(eventOut),
+      events: all.filter((e) => e.ts >= since && e.ts < before).sort((a, b) => b.ts - a.ts || b.id - a.id).map(eventOut),
       more: all.some((e) => e.ts < since),
     };
   }

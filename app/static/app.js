@@ -851,6 +851,7 @@ async function joinPair(code) {
     await Sync.join(code);
     closeSheet("#sheet-pair");
     await load();
+    if ($("#sheet-welcome").open) welcomeAlerts(); // first run: paired, on to the last step
     if ($("#sheet-settings").open) openSettings(); // the other phone's settings have arrived: show them in the form
   } catch (err) { pairMode("scan", err.message); }
   finally { $("#pair-join").disabled = false; renderShare(); }
@@ -860,6 +861,68 @@ async function stopSharing(e) {
   if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again to stop"; return; }
   await Sync.leave().catch((err) => toast(err.message));
   renderShare();
+}
+
+/* ---------- first run in the phone apps ---------- */
+// A phone with nothing on it gets three ways in: start a log, join a partner's by scanning their code,
+// or restore a backup from an old phone. Each asks who is using this phone, then offers feeding alerts.
+let welcomePath = "new";
+function welcomeStep(step, error) {
+  $$("#sheet-welcome [data-step]").forEach((d) => { d.hidden = d.dataset.step !== step; });
+  $("#welcome-error").textContent = error || "";
+  $("#welcome-error").hidden = !error;
+}
+function openWelcome() {
+  $("#welcome-title").textContent = "Welcome to " + appName();
+  $("#welcome-who").innerHTML = caregivers().map((c) => `<button type="button" class="toggle" data-who="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("");
+  $("#welcome-who").hidden = !caregivers().length;
+  $("#welcome-alert-lead").textContent = `${appName()} can notify this phone when it's been ${S.alertHours || 4} hours since the last feed ended, so nobody has to watch the clock.`;
+  welcomeStep("start");
+  openSheet("#sheet-welcome");
+}
+function welcomeChoose(path) {
+  welcomePath = path;
+  $("#welcome-baby").hidden = path !== "new";
+  $("#welcome-you-title").textContent = path === "new" ? "About the baby" : "Who's using this phone?";
+  $("#welcome-you-lead").textContent = path === "new" ? "Both can be added or changed later in Settings."
+    : path === "join" ? "Next, on the phone that's already set up, open Settings and tap “Show a pairing code”. This phone will scan it and get the whole log."
+    : "Next, pick the backup file saved from the old phone.";
+  $("#welcome-next").textContent = path === "new" ? "Continue" : path === "join" ? "Scan the code" : "Choose the backup";
+  welcomeStep("you");
+}
+function welcomeNext() { // no waiting before the file picker opens: phones only allow that straight from a tap
+  const w = $("#welcome-other").value.trim() || $("#welcome-who [aria-pressed=true]")?.dataset.who || "";
+  if (!w) return welcomeStep("you", "Pick who's using this phone.");
+  localStorage.setItem("burpbook.who", w);
+  welcomeStep("you");
+  if (welcomePath === "join") return scanPairCode(); // joinPair() moves this on when the phones are paired
+  if (welcomePath === "restore") return $("#welcome-file").click();
+  const first = {};
+  if ($("#welcome-name").value.trim()) first.name = $("#welcome-name").value.trim();
+  if ($("#welcome-dob").value) first.dob = $("#welcome-dob").value;
+  (Object.keys(first).length ? api("PUT", "settings", first) : Promise.resolve()).then(load).then(welcomeAlerts, (err) => welcomeStep("you", err.message));
+}
+async function welcomeRestore(e) {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  $("#welcome-next").disabled = true;
+  welcomeStep("you", "Restoring… keep the app open.");
+  try {
+    await Backup.restore(file);
+    await load();
+    welcomeAlerts();
+  } catch (err) { welcomeStep("you", err.message); }
+  finally { $("#welcome-next").disabled = false; }
+}
+function welcomeAlerts() { // last step, skipped where this device can't notify
+  if (!canPush() || alertsOn()) return closeSheet("#sheet-welcome");
+  welcomeStep("alerts");
+}
+async function welcomeAlertsOn() {
+  await setAlerts(true);
+  if (alertsOn()) return closeSheet("#sheet-welcome"); // if exact timing still needs allowing, the main screen says so
+  welcomeStep("alerts", $("#alert-hint").textContent);
 }
 
 /* ---------- backup and restore (phone apps only) ---------- */
@@ -982,7 +1045,7 @@ function wire() {
 
   // dialogs: ✕ buttons and backdrop taps close
   $$("dialog.sheet").forEach((d) => {
-    d.addEventListener("click", (e) => { if (e.target === d) d.close(); });
+    d.addEventListener("click", (e) => { if (e.target === d && d.id !== "sheet-welcome") d.close(); }); // the welcome has no way round it
     $$("[data-close]", d).forEach((b) => b.addEventListener("click", () => d.close()));
   });
 
@@ -1133,6 +1196,21 @@ function wire() {
   $("#alert-exact-go").addEventListener("click", fixAlertTiming);
   $("#alert-banner").addEventListener("click", fixAlertTiming);
 
+  // first run
+  $$("#sheet-welcome [data-go]").forEach((b) => b.addEventListener("click", () => welcomeChoose(b.dataset.go)));
+  $("#welcome-back").addEventListener("click", () => welcomeStep("start"));
+  $("#welcome-file").addEventListener("change", welcomeRestore);
+  $("#welcome-alerts-on").addEventListener("click", welcomeAlertsOn);
+  $("#welcome-alerts-skip").addEventListener("click", () => closeSheet("#sheet-welcome"));
+  $("#form-welcome").addEventListener("submit", (e) => { e.preventDefault(); if (!$("#sheet-welcome [data-step=you]").hidden) welcomeNext(); }); // Continue, or Enter in a field
+  $("#sheet-welcome").addEventListener("cancel", (e) => e.preventDefault());
+  $("#welcome-who").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-who]");
+    if (!b) return;
+    $$("#welcome-who [data-who]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    $("#welcome-other").value = "";
+  });
+
   $("#backup-save").addEventListener("click", saveBackup);
   $("#backup-file").addEventListener("change", restoreBackup);
 
@@ -1175,7 +1253,9 @@ async function start() {
   } catch (err) {
     toast((Local.on ? "Couldn't open the log — " : "Can't reach the server — ") + err.message);
   }
-  if (!who()) openSettings();
+  // Nobody named for this phone yet. A phone app with an empty log gets the welcome; otherwise just ask in Settings.
+  const empty = !S.events.length && !S.more && !S.doses.length && !S.milestones.length && !S.settings.name && !S.settings.dob;
+  if (!who()) (Local.on && empty && !Sync.status().paired ? openWelcome : openSettings)();
   if (!Local.native && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
   if (alertsOn() && S.pushKey) registerAlerts().catch(() => {}); // keeps the server's copy current (subscriptions can change)
 }

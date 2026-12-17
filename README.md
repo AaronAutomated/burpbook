@@ -108,6 +108,12 @@ mobile/build-android.sh                                        # needs Docker; o
 BURPBOOK_RELAY=https://relay.example.org mobile/build-android.sh   # with a sync relay address built in
 ```
 
+### First run
+
+A phone with nothing on it opens on a welcome with three ways in: **Set up for our baby** (name and birth
+date, both optional), **Partner already set up? Scan their code** (pairs with the other phone and brings the
+whole log over), or **Restore from a backup**. Each asks who is using the phone, then offers feeding alerts.
+
 ### Feeding alerts on time
 
 Android delivers a scheduled notification on the minute only if the app may set exact alarms ("Alarms &
