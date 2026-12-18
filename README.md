@@ -169,3 +169,12 @@ adds `cryptography` for web push) and a vanilla JS front end in `static/` with n
 API: `GET /api/bootstrap`, `GET /api/rev`, `POST|PUT|DELETE /api/events[/id]`, `POST|PUT|DELETE /api/doses[/id]`,
 `POST|PUT|DELETE /api/milestones[/id]`, `POST /api/media`, `PUT /api/settings`, `POST|DELETE /api/push`,
 `GET /api/export/{feeds,vaccines}.csv`. See the docstring at the top of `app/server.py`.
+
+## License
+
+Copyright © 2026 Onyx Automation. BurpBook is source-available under the
+[PolyForm Shield License 1.0.0](LICENSE.md): you may use, modify and share it free of charge
+for any purpose, including running it for your own family, except to provide a product or service that
+competes with it.
+
+Dependency licences are listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

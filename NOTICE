@@ -1,0 +1,6 @@
+BurpBook
+Copyright 2026 Onyx Automation (https://onyxautomation.ai)
+
+The phone app includes jsQR (https://github.com/cozmo/jsQR), made available under the
+Apache License 2.0, and other third-party work listed in THIRD-PARTY-NOTICES.md. Each
+remains under its own licence.
