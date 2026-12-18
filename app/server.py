@@ -101,7 +101,8 @@ CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value INTEGER);
 INSERT OR IGNORE INTO meta(key, value) VALUES ('rev', 0);
 """
 
-SETTING_KEYS = {"name", "dob", "unit", "full_name", "birth_time", "birth_weight", "birth_length"}
+SETTING_KEYS = {"name", "dob", "unit", "full_name", "birth_time", "birth_weight", "birth_length", "alert_hours"}
+ALERT_HOURS_RANGE = (0.5, 12)
 PHOTO_SIZES = ("avatar", "full")
 TIME_RE = re.compile(r"^\d{2}:\d{2}$")
 DOSE_TEXT = ("product", "lot", "site", "provider", "notes")
@@ -330,9 +331,22 @@ def backup_loop():
         time.sleep(3600)
 
 
-# ---------- feeding alert: one push per phone when the last feed ended FEED_ALERT_HOURS ago ----------
+# ---------- feeding alert: one push per phone when the last feed ended alert_hours() ago ----------
 
 push_retry = {}   # endpoint -> (failures, don't try again before this epoch ms)
+
+
+def alert_hours():
+    """The household's choice in Settings, else BURPBOOK_FEED_ALERT_HOURS."""
+    try:
+        h = float(settings().get("alert_hours") or "")
+    except ValueError:
+        return FEED_ALERT_HOURS
+    return h if ALERT_HOURS_RANGE[0] <= h <= ALERT_HOURS_RANGE[1] else FEED_ALERT_HOURS
+
+
+def hours_text(h):
+    return "1 hour" if h == 1 else "%g hours" % h
 
 
 def clock_text(ms):
@@ -348,9 +362,10 @@ def feed_alert():
     minutes = json.loads(r["data"]).get("minutes") or 0
     end = r["ts"] + int(minutes * 60000)
     name = settings().get("name") or "Baby"
+    hours = alert_hours()
     when = "%s–%s" % (clock_text(r["ts"]), clock_text(end)) if minutes else clock_text(r["ts"])
-    return end + int(FEED_ALERT_HOURS * 3600000), {
-        "title": "%s hasn't been fed in %g hours" % (name, FEED_ALERT_HOURS),
+    return end + int(hours * 3600000), {
+        "title": "%s hasn't been fed in %s" % (name, hours_text(hours)),
         "body": "Last logged feed: %s. If there's been one since, log it." % when, "tag": "feed-alert"}
 
 
@@ -511,7 +526,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "since": since, "more": older > 0, "doses": doses,
                                        "milestones": ms, "schedule": load_schedule(),
                                        "push_key": push.b64(push.raw_public(PUSH_KEY)),
-                                       "feed_alert_hours": FEED_ALERT_HOURS,
+                                       "feed_alert_hours": alert_hours(),
                                        "config": {"app_name": APP_NAME, "caregivers": CAREGIVERS}})
 
         if head == "events":
@@ -681,8 +696,8 @@ class Handler(BaseHTTPRequestHandler):
                     raise BadRequest("this browser's notifications aren't supported")
                 if b.get("hello"):  # just switched on: prove it works
                     result = push_to(sub, {"title": "Feeding alerts are on", "tag": "feed-alert-on",
-                                           "body": "This phone will hear about it when the last feed ended %g hours ago."
-                                                   % FEED_ALERT_HOURS})
+                                           "body": "This phone will hear about it when the last feed ended %s ago."
+                                                   % hours_text(alert_hours())})
                     if result == "gone":  # the app waits, then retries with a fresh registration
                         return self.send(410, {"error": "the phone's notification service didn't accept it"})
                     if result != "ok":
@@ -712,6 +727,14 @@ class Handler(BaseHTTPRequestHandler):
                         raise BadRequest("birth time must be HH:MM")
                     if k == "unit" and v not in ("oz", "ml"):
                         raise BadRequest("unit must be oz or ml")
+                    if k == "alert_hours" and v:
+                        try:
+                            h = float(v)
+                        except ValueError:
+                            h = 0
+                        if not ALERT_HOURS_RANGE[0] <= h <= ALERT_HOURS_RANGE[1]:
+                            raise BadRequest("alert hours must be between %g and %g" % ALERT_HOURS_RANGE)
+                        v = "%g" % h
                     DB.execute("INSERT INTO settings(key, value) VALUES (?, ?) "
                                "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (k, v))
                 bump()

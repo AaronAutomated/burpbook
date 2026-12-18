@@ -31,7 +31,7 @@ async function load() {
   const j = await api("GET", "bootstrap?days=" + S.days);
   Object.assign(S, { settings: j.settings, events: j.events, doses: j.doses, milestones: j.milestones || [], schedule: j.schedule, rev: j.rev, more: j.more, config: j.config || {}, pushKey: j.push_key, alertHours: j.feed_alert_hours });
   render();
-  if (Local.on) Local.alerts.plan(alertsOn(), S.events, S.settings.name || "Baby").catch(() => {});
+  if (Local.on) Local.alerts.plan(alertsOn(), S.events, S.settings.name || "Baby", S.alertHours).catch(() => {});
   else savePhotoIcon().catch(() => {});
   renderAlertNotice();
 }
@@ -739,10 +739,15 @@ function renderAlertNotice() {
 async function fixAlertTiming() {
   try {
     await Local.alerts.askExact(); // opens the phone's "Alarms & reminders" page; comes back when they do
-    await Local.alerts.plan(alertsOn(), S.events, S.settings.name || "Baby"); // set the alert again, on time now
+    await Local.alerts.plan(alertsOn(), S.events, S.settings.name || "Baby", S.alertHours); // set the alert again, on time now
   } catch (err) { toast(err.message); }
   renderAlertSwitch();
 }
+
+const ALERT_HOUR_CHOICES = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 6, 8];
+const hoursText = (h) => (+h === 1 ? "1 hour" : `${+h} hours`);
+// What the alert text should say: the choice being made in Settings while it is open, else the saved one.
+const alertHoursShown = () => ($("#sheet-settings").open && +$("#set-alert-hours").value) || S.alertHours || 4;
 
 function renderAlertSwitch(busy, problem) {
   renderAlertNotice();
@@ -756,7 +761,7 @@ function renderAlertSwitch(busy, problem) {
     : problem ? "That didn't work: " + problem
     : !canPush() ? (Local.on ? "Notifications aren't available here." : iPhone ? `On iPhone this works from the Home Screen app: tap Share → Add to Home Screen, then open ${appName()} from there.` : "This browser can't show notifications.")
     : (Local.on ? localStorage.getItem("burpbook.alerts-asked") && !alertsAllowed() : Notification.permission === "denied") ? `Notifications are blocked for ${appName()}. Allow them in the phone's settings, then try again.`
-    : `Notifies this phone once when it's been ${S.alertHours || 4} hours since the last feed ended.`;
+    : `Notifies this phone once when it's been ${hoursText(alertHoursShown())} since the last feed ended.`;
 }
 
 async function setAlerts(on) {
@@ -768,8 +773,8 @@ async function setAlerts(on) {
       if (!(await Local.alerts.request())) return;
       await Local.alerts.check();
       localStorage.setItem("burpbook.alerts", "on");
-      await Local.alerts.test();
-      await Local.alerts.plan(true, S.events, S.settings.name || "Baby");
+      await Local.alerts.test(S.alertHours);
+      await Local.alerts.plan(true, S.events, S.settings.name || "Baby", S.alertHours);
     } else if (Local.on) {
       localStorage.removeItem("burpbook.alerts");
       await Local.alerts.plan(false, S.events, "");
@@ -876,7 +881,7 @@ function openWelcome() {
   $("#welcome-title").textContent = "Welcome to " + appName();
   $("#welcome-who").innerHTML = caregivers().map((c) => `<button type="button" class="toggle" data-who="${esc(c)}" aria-pressed="false">${esc(c)}</button>`).join("");
   $("#welcome-who").hidden = !caregivers().length;
-  $("#welcome-alert-lead").textContent = `${appName()} can notify this phone when it's been ${S.alertHours || 4} hours since the last feed ended, so nobody has to watch the clock.`;
+  $("#welcome-alert-lead").textContent = `${appName()} can notify this phone when it's been ${hoursText(S.alertHours || 4)} since the last feed ended, so nobody has to watch the clock.`;
   welcomeStep("start");
   openSheet("#sheet-welcome");
 }
@@ -955,6 +960,9 @@ async function restoreBackup(e) {
 
 /* settings */
 function openSettings() {
+  const hours = S.alertHours || 4;
+  $("#set-alert-hours").innerHTML = [...new Set([...ALERT_HOUR_CHOICES, hours])].sort((a, b) => a - b)
+    .map((h) => `<option value="${h}"${h === hours ? " selected" : ""}>${hoursText(h)}</option>`).join("");
   renderAlertSwitch();
   renderShare();
   $("#backup-box").hidden = !Backup.on;
@@ -992,6 +1000,8 @@ async function saveSettings(e) {
   // Only what was really changed is saved: a phone that never set a name must not overwrite a paired phone's with "Baby".
   const untouched = { name: "Baby", unit: "oz" };
   const changed = Object.fromEntries(Object.entries(next).filter(([k, v]) => (S.settings[k] || untouched[k] || null) !== v));
+  const hours = $("#set-alert-hours").value;
+  if (hours && +hours !== (S.alertHours || 4)) changed.alert_hours = hours;
   try {
     if (Object.keys(changed).length) await api("PUT", "settings", changed);
     closeSheet("#sheet-settings");
@@ -1233,6 +1243,7 @@ function wire() {
   $("#sheet-pair").addEventListener("close", () => { pairScan?.abort(); $("#pair-qr").innerHTML = ""; $("#pair-copy").textContent = "Copy the code instead"; });
   Sync.onData(() => load().catch(() => {}));
   Sync.onStatus(() => { if ($("#sheet-settings").open) renderShare(); });
+  $("#set-alert-hours").addEventListener("change", () => renderAlertSwitch());
   $$("#unit-row [data-unit]").forEach((b) => b.addEventListener("click", () => {
     $$("#unit-row [data-unit]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
   }));

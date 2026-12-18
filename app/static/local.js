@@ -9,13 +9,18 @@
   const plugin = (name) => (native && cap.Plugins && cap.Plugins[name]) || null;
 
   const DAY = 86400000;
-  const FEED_ALERT_HOURS = 4;
+  const FEED_ALERT_HOURS = 4, ALERT_HOURS_RANGE = [0.5, 12]; // the default, and what Settings may change it to
   const MAX_PHOTOS = 5;
   const MAX_MEDIA_BYTES = 8 * 1024 * 1024;
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const TIME_RE = /^\d{2}:\d{2}$/;
   const MEDIA_RE = /^[0-9a-f]{24}$/;
-  const SETTING_KEYS = ["name", "dob", "unit", "full_name", "birth_time", "birth_weight", "birth_length"];
+  const SETTING_KEYS = ["name", "dob", "unit", "full_name", "birth_time", "birth_weight", "birth_length", "alert_hours"];
+  const alertHours = (settings) => {
+    const h = parseFloat(settings && settings.alert_hours);
+    return h >= ALERT_HOURS_RANGE[0] && h <= ALERT_HOURS_RANGE[1] ? h : FEED_ALERT_HOURS;
+  };
+  const hoursText = (h) => (h === 1 ? "1 hour" : h + " hours");
   const DOSE_TEXT = ["product", "lot", "site", "provider", "notes"];
   const CONFIG = { app_name: "BurpBook", caregivers: ["Mom", "Dad"] };
 
@@ -220,7 +225,7 @@
         rev: rev || 0, settings: settings || {}, since, ...(await eventsBetween(since, Infinity)),
         doses: live(doses).sort((a, b) => text(a.given, b.given) || text(a.name, b.name) || (a.dose || 0) - (b.dose || 0)).map(doseOut),
         milestones: live(milestones).sort((a, b) => text(a.date, b.date) || a.created - b.created).map(milestoneOut),
-        schedule: await loadSchedule(), push_key: null, feed_alert_hours: FEED_ALERT_HOURS, config: CONFIG,
+        schedule: await loadSchedule(), push_key: null, feed_alert_hours: alertHours(settings), config: CONFIG,
       };
     }
 
@@ -312,6 +317,11 @@
         if (k === "dob" && v && !DATE_RE.test(v)) fail("birth date must be YYYY-MM-DD");
         if (k === "birth_time" && v && !TIME_RE.test(v)) fail("birth time must be HH:MM");
         if (k === "unit" && !["oz", "ml"].includes(v)) fail("unit must be oz or ml");
+        if (k === "alert_hours" && v) {
+          const h = Number(v);
+          if (!(h >= ALERT_HOURS_RANGE[0] && h <= ALERT_HOURS_RANGE[1])) fail(`alert hours must be between ${ALERT_HOURS_RANGE[0]} and ${ALERT_HOURS_RANGE[1]}`);
+          body[k] = String(h);
+        }
       }
       return tx(["kv"], "readwrite", async (s) => {
         const next = { ...((await req(s("kv").get("settings"))) || {}), ...body };
@@ -416,19 +426,19 @@
       if (notes() && cap.getPlatform() === "android") exact = (await notes().changeExactNotificationSetting()).exact_alarm === "granted";
       return exact;
     },
-    async test() {
+    async test(hours) {
       await notes().schedule({ notifications: [{ id: TEST_ID, title: "Feeding alerts are on",
-        body: `This phone will hear about it when the last feed ended ${FEED_ALERT_HOURS} hours ago.`, isExactNotification: false }] }); // no schedule = shown straight away
+        body: `This phone will hear about it when the last feed ended ${hoursText(hours || FEED_ALERT_HOURS)} ago.`, isExactNotification: false }] }); // no schedule = shown straight away
     },
-    // Called whenever the log changes: one pending alert, for the latest feed's end + FEED_ALERT_HOURS.
-    async plan(enabled, events, name) {
+    // Called whenever the log changes: one pending alert, for the latest feed's end + the hours chosen in Settings.
+    async plan(enabled, events, name, hours) {
       if (!notes()) return;
       await notes().cancel({ notifications: [{ id: ALERT_ID }] });
       const last = enabled && events.find((e) => e.kind === "feed");
       if (!last) return;
-      const mins = +last.data.minutes || 0, end = last.ts + mins * 60000, due = end + FEED_ALERT_HOURS * 3600000;
+      const mins = +last.data.minutes || 0, end = last.ts + mins * 60000, due = end + (hours = hours || FEED_ALERT_HOURS) * 3600000;
       if (due <= Date.now()) return;
-      await notes().schedule({ notifications: [{ id: ALERT_ID, title: `${name} hasn't been fed in ${FEED_ALERT_HOURS} hours`,
+      await notes().schedule({ notifications: [{ id: ALERT_ID, title: `${name} hasn't been fed in ${hoursText(hours)}`,
         body: `Last logged feed: ${mins ? clock(last.ts) + "–" + clock(end) : clock(last.ts)}. If there's been one since, log it.`,
         // Exact only when already allowed: asking for an exact alarm without the permission makes the plugin
         // open the settings page by itself. The app asks in its own words instead (see askExact).

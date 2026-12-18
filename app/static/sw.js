@@ -1,6 +1,6 @@
 // Network-first service worker: makes the app installable and lets the shell open with no signal.
 // API calls are never cached — a stale feed log would be worse than an error.
-const CACHE = "burpbook-v13";
+const CACHE = "burpbook-v14";
 const SHELL = ["/", "/index.html", "/style.css", "/app.js", "/local.js", "/sync.js", "/backup.js", "/manifest.webmanifest", "/icon.svg", "/icon-192.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => {
