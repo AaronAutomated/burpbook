@@ -14,7 +14,7 @@ android {
         applicationId "ai.onyxautomation.burpbook"
         minSdkVersion rootProject.ext.minSdkVersion
         versionCode 1
-        versionName "1.0"
+        versionName "0.1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +22,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release builds are signed with your own key, named by the environment (see mobile/build-android.sh).
+    signingConfigs {
+        release {
+            if (System.getenv("BURPBOOK_KEYSTORE")) {
+                storeFile file(System.getenv("BURPBOOK_KEYSTORE"))
+                storePassword System.getenv("BURPBOOK_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("BURPBOOK_KEY_ALIAS") ?: "burpbook"
+                keyPassword System.getenv("BURPBOOK_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("BURPBOOK_KEYSTORE")) signingConfig signingConfigs.release
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

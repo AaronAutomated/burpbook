@@ -6,7 +6,9 @@ passport, and **milestones** with photos. One baby, one household. No account, n
 It comes in two forms that share the same screens:
 
 - **A phone app** (Android now, iOS to follow) that keeps everything on the phone. Two phones can share one
-  log, encrypted end to end. Not in the app stores yet: for now you build it yourself, see [Phone app](#phone-app).
+  log, encrypted end to end. Not in the app stores yet:
+  [download the Android app](https://github.com/AaronAutomated/burpbook/releases/latest) or build it yourself,
+  see [Phone app](#phone-app).
 - **A self-hosted web app** for your own server, see [Self-hosted server](#self-hosted-server).
 
 <p>
@@ -53,9 +55,26 @@ switching is lossless), and CSV export of feeds and vaccines.
 everything is stored on the phone. `app/static/local.js` answers the same API as `server.py` from the phone's
 own storage, and the feeding alert becomes a notification the phone schedules for itself.
 
+### Install on Android
+
+Until it is in the app stores, the app is a file you install yourself:
+
+1. On the phone, open the [latest release](https://github.com/AaronAutomated/burpbook/releases/latest) and
+   download `burpbook.apk`.
+2. Open the downloaded file. The first time, Android asks whether your browser (or Files) may install apps:
+   allow it, then tap **Install**. Play Protect may ask to scan the app first because it has not seen it before.
+3. Later versions install the same way, over the old one, and keep your log.
+
+Sharing a log between phones with this download goes through a relay run by the author. It only ever holds
+encrypted data (see [Sharing the log between phones](#sharing-the-log-between-phones)); build the app yourself
+to use your own.
+
+### Build it
+
 ```sh
-mobile/build-android.sh                                        # needs Docker; output in mobile/dist/
+mobile/build-android.sh                                        # needs Docker; a test build in mobile/dist/
 BURPBOOK_RELAY=https://relay.example.org mobile/build-android.sh   # with a sync relay address built in
+mobile/build-android.sh release                                # signed with your own key: see the script
 ```
 
 ### First run

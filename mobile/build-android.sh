@@ -1,12 +1,30 @@
 #!/usr/bin/env bash
-# Builds the Android app in Docker. Output: mobile/dist/burpbook-debug.apk, installable on a phone for testing.
+# Builds the Android app in Docker.
+#   mobile/build-android.sh            a test build: mobile/dist/burpbook-debug.apk
+#   mobile/build-android.sh release    a build to hand out: mobile/dist/burpbook.apk, signed with your own key.
+#       Needs BURPBOOK_KEYSTORE (path to a keystore file), BURPBOOK_KEYSTORE_PASSWORD and, if the key is not
+#       called "burpbook", BURPBOOK_KEY_ALIAS. Make a key once with:
+#       keytool -genkeypair -keystore release.jks -alias burpbook -keyalg RSA -keysize 4096 -validity 10950
+#       Keep it safe: Android only updates an app with a build signed by the same key.
+# BURPBOOK_RELAY=https://relay.example.org builds a sync relay address in.
 # The first run downloads the build tools (a few GB) and takes a while; later runs reuse them.
 set -euo pipefail
 cd "$(dirname "$0")"
+kind=${1:-debug}
+case "$kind" in
+  debug) task=assembleDebug; built=debug/app-debug.apk; out=burpbook-debug.apk; keys=() ;;
+  release)
+    : "${BURPBOOK_KEYSTORE:?set BURPBOOK_KEYSTORE to your keystore file}" "${BURPBOOK_KEYSTORE_PASSWORD:?set BURPBOOK_KEYSTORE_PASSWORD}"
+    [ -f "$BURPBOOK_KEYSTORE" ] || { echo "no keystore at $BURPBOOK_KEYSTORE" >&2; exit 1; }
+    task=assembleRelease; built=release/app-release.apk; out=burpbook.apk
+    keys=(-v "$(cd "$(dirname "$BURPBOOK_KEYSTORE")" && pwd)/$(basename "$BURPBOOK_KEYSTORE")":/keystore:ro -e BURPBOOK_KEYSTORE=/keystore
+          -e BURPBOOK_KEYSTORE_PASSWORD -e BURPBOOK_KEY_ALIAS="${BURPBOOK_KEY_ALIAS:-burpbook}") ;;
+  *) echo "usage: $0 [debug|release]" >&2; exit 1 ;;
+esac
 
 docker build -q -t burpbook-android-build . >/dev/null
 mkdir -p .cache dist
-docker run --rm -v "$PWD/..":/src -w /src/mobile -e BURPBOOK_RELAY="${BURPBOOK_RELAY:-}" \
+docker run --rm -v "$PWD/..":/src -w /src/mobile -e BURPBOOK_RELAY="${BURPBOOK_RELAY:-}" -e GRADLE_TASK="$task" "${keys[@]}" \
   -e HOME=/src/mobile/.cache/home -e GRADLE_USER_HOME=/src/mobile/.cache/gradle \
   -u "$(id -u):$(id -g)" burpbook-android-build sh -c '
     set -e
@@ -19,7 +37,7 @@ docker run --rm -v "$PWD/..":/src -w /src/mobile -e BURPBOOK_RELAY="${BURPBOOK_R
     npm ci --no-audit --no-fund >/dev/null
     sh ./www.sh
     npx cap sync android >/dev/null
-    cd android && ./gradlew --no-daemon -q assembleDebug
+    cd android && ./gradlew --no-daemon -q "$GRADLE_TASK"
   '
-cp android/app/build/outputs/apk/debug/app-debug.apk dist/burpbook-debug.apk
-echo "Built dist/burpbook-debug.apk"
+cp "android/app/build/outputs/apk/$built" "dist/$out"
+echo "Built dist/$out"
