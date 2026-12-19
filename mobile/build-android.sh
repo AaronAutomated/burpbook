@@ -2,6 +2,8 @@
 # Builds the Android app in Docker.
 #   mobile/build-android.sh            a test build: mobile/dist/burpbook-debug.apk
 #   mobile/build-android.sh release    a build to hand out: mobile/dist/burpbook.apk, signed with your own key.
+#   mobile/build-android.sh bundle     the same for Google Play: mobile/dist/burpbook.aab (an app bundle; Play
+#       turns it into installable files itself). Signed with the same key and needs the same settings as release.
 #       Needs BURPBOOK_KEYSTORE (path to a keystore file), BURPBOOK_KEYSTORE_PASSWORD and, if the key is not
 #       called "burpbook", BURPBOOK_KEY_ALIAS. Make a key once with:
 #       keytool -genkeypair -keystore release.jks -alias burpbook -keyalg RSA -keysize 4096 -validity 10950
@@ -12,14 +14,15 @@ set -euo pipefail
 cd "$(dirname "$0")"
 kind=${1:-debug}
 case "$kind" in
-  debug) task=assembleDebug; built=debug/app-debug.apk; out=burpbook-debug.apk; keys=() ;;
-  release)
+  debug) task=assembleDebug; built=apk/debug/app-debug.apk; out=burpbook-debug.apk; keys=() ;;
+  release|bundle)
     : "${BURPBOOK_KEYSTORE:?set BURPBOOK_KEYSTORE to your keystore file}" "${BURPBOOK_KEYSTORE_PASSWORD:?set BURPBOOK_KEYSTORE_PASSWORD}"
     [ -f "$BURPBOOK_KEYSTORE" ] || { echo "no keystore at $BURPBOOK_KEYSTORE" >&2; exit 1; }
-    task=assembleRelease; built=release/app-release.apk; out=burpbook.apk
+    if [ "$kind" = bundle ]; then task=bundleRelease; built=bundle/release/app-release.aab; out=burpbook.aab
+    else task=assembleRelease; built=apk/release/app-release.apk; out=burpbook.apk; fi
     keys=(-v "$(cd "$(dirname "$BURPBOOK_KEYSTORE")" && pwd)/$(basename "$BURPBOOK_KEYSTORE")":/keystore:ro -e BURPBOOK_KEYSTORE=/keystore
           -e BURPBOOK_KEYSTORE_PASSWORD -e BURPBOOK_KEY_ALIAS="${BURPBOOK_KEY_ALIAS:-burpbook}") ;;
-  *) echo "usage: $0 [debug|release]" >&2; exit 1 ;;
+  *) echo "usage: $0 [debug|release|bundle]" >&2; exit 1 ;;
 esac
 
 docker build -q -t burpbook-android-build . >/dev/null
@@ -39,5 +42,5 @@ docker run --rm -v "$PWD/..":/src -w /src/mobile -e BURPBOOK_RELAY="${BURPBOOK_R
     npx cap sync android >/dev/null
     cd android && ./gradlew --no-daemon -q "$GRADLE_TASK"
   '
-cp "android/app/build/outputs/apk/$built" "dist/$out"
+cp "android/app/build/outputs/$built" "dist/$out"
 echo "Built dist/$out"

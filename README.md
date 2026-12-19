@@ -75,6 +75,7 @@ to use your own.
 mobile/build-android.sh                                        # needs Docker; a test build in mobile/dist/
 BURPBOOK_RELAY=https://relay.example.org mobile/build-android.sh   # with a sync relay address built in
 mobile/build-android.sh release                                # signed with your own key: see the script
+mobile/build-android.sh bundle                                 # the same as a bundle for Google Play
 ```
 
 ### First run
